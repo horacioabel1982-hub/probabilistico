@@ -3,88 +3,96 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modelo Probit - Titanic</title>
 
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
 body {
-    font-family: Arial, sans-serif;
-    background: #f1f5f9;
-    margin: 0;
-    color: #1e293b;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #243447;
+  margin: 0;
 }
 header {
-    background: #102a43;
-    color: white;
-    padding: 30px;
-    text-align: center;
+  background: #102a43;
+  color: white;
+  padding: 30px;
+  text-align: center;
 }
+header h2 { color: #dbeafe; }
 .container {
-    max-width: 1100px;
-    margin: 25px auto;
-    padding: 15px;
+  max-width: 1150px;
+  margin: auto;
+  padding: 20px;
 }
 .card {
-    background: white;
-    border-radius: 12px;
-    padding: 22px;
-    margin-bottom: 20px;
-    box-shadow: 0 3px 12px #00000012;
+  background: white;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px #0001;
 }
-h2 { color: #164e63; }
+h2 { color: #075985; }
 button {
-    background: #087e8b;
-    color: white;
-    border: none;
-    padding: 12px 20px;
-    border-radius: 6px;
-    cursor: pointer;
-    margin: 5px;
+  background: #087e8b;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 12px 18px;
+  cursor: pointer;
+  margin: 5px;
 }
 button:hover { background: #075b66; }
-input {
-    padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    max-width: 100%;
+button:disabled { opacity: .5; cursor: wait; }
+input, select {
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  margin: 5px;
 }
-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-th, td {
-    padding: 11px;
-    border-bottom: 1px solid #ddd;
-    text-align: center;
-}
-th {
-    background: #164e63;
-    color: white;
-}
+label { display: inline-block; margin-top: 8px; }
 .metricas {
-    display: grid;
-    grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
-    gap: 15px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(170px,1fr));
+  gap: 12px;
 }
 .metric {
-    background: #e0f2fe;
-    padding: 18px;
-    border-radius: 9px;
-    text-align: center;
+  background: #e0f2fe;
+  padding: 18px;
+  border-radius: 8px;
+  text-align: center;
 }
 .metric strong {
-    display: block;
-    font-size: 25px;
-    color: #075985;
-    margin-top: 8px;
+  display: block;
+  font-size: 25px;
+  color: #075985;
+  margin-top: 8px;
 }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+  font-size: 14px;
+}
+th,td {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+  text-align: center;
+}
+th { background: #164e63; color: white; }
 .resultado {
-    font-size: 20px;
-    font-weight: bold;
+  background: #ecfeff;
+  padding: 18px;
+  border-radius: 8px;
+  font-size: 19px;
+  font-weight: bold;
 }
-small { color: #64748b; }
+.estado { color: #075985; font-weight: bold; }
+canvas { max-height: 350px; }
+.nota { color: #64748b; font-size: 13px; }
 </style>
 </head>
 
@@ -92,97 +100,74 @@ small { color: #64748b; }
 
 <header>
 <h1>MODELO ECONOMÉTRICO PROBIT</h1>
-<h2 style="color:white">Supervivencia de los tripulantes del Titanic</h2>
-<p>Análisis econométrico y estimación de probabilidades</p>
+<h2>Estimación de supervivencia del Titanic</h2>
+<p>Análisis de factores demográficos, económicos y familiares</p>
 </header>
 
 <div class="container">
 
 <div class="card">
 <h2>1. Fuente de información</h2>
-<p>
-Base histórica Titanic del repositorio público
-Rdatasets de GitHub.
-</p>
-<p>
-<a href="https://github.com/vincentarelbundock/Rdatasets"
-target="_blank">Consultar repositorio GitHub</a>
-</p>
-<p>
-Archivo CSV:
-<code>Titanic.csv</code>
-</p>
-<button onclick="cargarGitHub()">Cargar datos desde GitHub</button>
-<br><br>
-<label>O cargar archivo CSV manualmente:</label>
-<input type="file" id="archivo" accept=".csv">
-<p id="estado">Esperando carga de datos...</p>
-</div>
-
-<div class="card">
-<h2>2. Especificación econométrica</h2>
-<p>Variable dependiente:</p>
-<ul>
-<li><b>Survived = 1:</b> sobrevivió.</li>
-<li><b>Survived = 0:</b> falleció.</li>
-</ul>
-
-<p>Variable explicativa:</p>
-<ul>
-<li><b>Female = 1:</b> mujer.</li>
-<li><b>Female = 0:</b> hombre.</li>
-</ul>
-
-<p>Modelo matemático:</p>
-<p>
-<b>P(Y=1|X) = Φ(β₀ + β₁ Female)</b>
-</p>
-<p>
-La estimación se realiza mediante máxima verosimilitud
-ponderada por las frecuencias históricas.
-</p>
-</div>
-
-<div class="card">
-<h2>3. Resultados descriptivos de la tripulación</h2>
-<div class="metricas">
-<div class="metric">
-Tripulantes registrados
-<strong id="total">--</strong>
-</div>
-<div class="metric">
-Sobrevivientes
-<strong id="sobrevivientes">--</strong>
-</div>
-<div class="metric">
-Fallecidos
-<strong id="fallecidos">--</strong>
-</div>
-<div class="metric">
-Tasa de supervivencia
-<strong id="tasa">--</strong>
-</div>
-</div>
+<p>Base individual de pasajeros del Titanic, repositorio GitHub:</p>
+<a href="https://github.com/mwaskom/seaborn-data"
+target="_blank">Repositorio seaborn-data</a>
+<p>Archivo: titanic.csv</p>
+<button id="cargar" onclick="cargarDatos()">Cargar datos desde GitHub</button>
 <br>
-<table>
-<thead>
-<tr>
-<th>Sexo</th>
-<th>Sobrevivientes</th>
-<th>Fallecidos</th>
-<th>Total</th>
-<th>Supervivencia</th>
-</tr>
-</thead>
-<tbody id="tabla"></tbody>
-</table>
+<label>O cargar un archivo CSV:</label>
+<input type="file" id="archivo" accept=".csv">
+<p id="estado" class="estado">Esperando carga de datos.</p>
+<p class="nota">
+Esta base contiene pasajeros, no una muestra exclusiva de tripulantes.
+</p>
 </div>
 
 <div class="card">
-<h2>4. Estimación del modelo Probit</h2>
-<button onclick="estimar()">Ejecutar modelo Probit</button>
-<p id="estadoModelo">Modelo pendiente de estimación.</p>
+<h2>2. Variables del modelo</h2>
+<table>
+<tr><th>Variable</th><th>Descripción</th><th>Tipo</th></tr>
+<tr><td>Survived</td><td>Sobrevivió (1) / Falleció (0)</td><td>Dependiente</td></tr>
+<tr><td>Sex</td><td>Sexo del pasajero</td><td>Binaria</td></tr>
+<tr><td>Age</td><td>Edad en años</td><td>Continua</td></tr>
+<tr><td>Child</td><td>Menor de 16 años</td><td>Binaria</td></tr>
+<tr><td>Pclass</td><td>Clase del boleto</td><td>Categórica</td></tr>
+<tr><td>SibSp</td><td>Hermanos y cónyuges a bordo</td><td>Discreta</td></tr>
+<tr><td>Parch</td><td>Padres e hijos a bordo</td><td>Discreta</td></tr>
+<tr><td>Alone</td><td>Viajaba sin familiares</td><td>Binaria</td></tr>
+<tr><td>Fare</td><td>Tarifa pagada</td><td>Continua transformada</td></tr>
+<tr><td>Embarked</td><td>Puerto de embarque</td><td>Categórica</td></tr>
+</table>
+<p>
+La categoría de tercera clase y el puerto Southampton serán
+las categorías de referencia.
+</p>
+</div>
 
+<div class="card">
+<h2>3. Estadísticas descriptivas</h2>
+<div class="metricas">
+<div class="metric">Pasajeros<strong id="total">--</strong></div>
+<div class="metric">Sobrevivientes<strong id="vivos">--</strong></div>
+<div class="metric">Fallecidos<strong id="muertos">--</strong></div>
+<div class="metric">Supervivencia<strong id="tasa">--</strong></div>
+</div>
+<div id="descriptivos"></div>
+</div>
+
+<div class="card">
+<h2>4. Modelo econométrico Probit</h2>
+<p>Especificación:</p>
+<p>
+P(Survived=1) = Φ(β₀ + β₁Female + β₂Age +
+β₃Child + β₄Pclass + β₅SibSp + β₆Parch +
+β₇Alone + β₈LogFare + β₉Embarked)
+</p>
+<button id="ejecutar" onclick="ejecutarModelo()" disabled>
+Ejecutar modelo Probit
+</button>
+<p id="estadoModelo" class="estado">Pendiente de estimación.</p>
+<h3>Resultados econométricos</h3>
+<div style="overflow-x:auto">
 <table>
 <thead>
 <tr>
@@ -196,437 +181,503 @@ Tasa de supervivencia
 <tbody id="coeficientes"></tbody>
 </table>
 </div>
+<p id="ajuste"></p>
+</div>
 
 <div class="card">
 <h2>5. Efectos marginales</h2>
-<p id="marginal">Ejecute el modelo para obtener los efectos marginales.</p>
+<p class="nota">
+Los efectos marginales muestran el cambio en la probabilidad
+de supervivencia asociado a cada variable, manteniendo las
+demás constantes en el promedio de la muestra.
+</p>
+<div style="overflow-x:auto">
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Efecto marginal</th>
+<th>Valor p</th>
+</tr>
+</thead>
+<tbody id="marginales"></tbody>
+</table>
+</div>
 </div>
 
 <div class="card">
-<h2>6. Comparación de supervivencia por sexo</h2>
-<canvas id="grafico"></canvas>
+<h2>6. Comparación de supervivencia por clase</h2>
+<canvas id="graficoClase"></canvas>
 </div>
 
 <div class="card">
-<h2>7. Simulador de probabilidad</h2>
-<label>Sexo del tripulante:</label>
+<h2>7. Evaluación predictiva</h2>
+<div class="metricas">
+<div class="metric">Exactitud<strong id="accuracy">--</strong></div>
+<div class="metric">AUC<strong id="auc">--</strong></div>
+<div class="metric">Sensibilidad<strong id="sensibilidad">--</strong></div>
+<div class="metric">Especificidad<strong id="especificidad">--</strong></div>
+</div>
+<h3>Matriz de confusión</h3>
+<table>
+<thead>
+<tr><th></th><th>Predijo fallecido</th><th>Predijo sobreviviente</th></tr>
+</thead>
+<tbody id="matriz"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h2>8. Simulador de supervivencia</h2>
+
+<label>Sexo:</label>
 <select id="sexo">
-<option value="0">Hombre</option>
-<option value="1">Mujer</option>
+<option value="female">Mujer</option>
+<option value="male">Hombre</option>
 </select>
-<br><br>
-<button onclick="predecir()">Calcular probabilidad</button>
-<p id="prediccion" class="resultado"></p>
+
+<br>
+<label>Edad:</label>
+<input type="number" id="edad" value="25" min="0" max="100">
+
+<br>
+<label>Clase:</label>
+<select id="clase">
+<option value="1">Primera clase</option>
+<option value="2">Segunda clase</option>
+<option value="3" selected>Tercera clase</option>
+</select>
+
+<br>
+<label>Hermanos/cónyuges a bordo:</label>
+<input type="number" id="sibsp" value="0" min="0">
+
+<br>
+<label>Padres/hijos a bordo:</label>
+<input type="number" id="parch" value="0" min="0">
+
+<br>
+<label>Tarifa pagada:</label>
+<input type="number" id="fare" value="30" min="0">
+
+<br>
+<label>Puerto:</label>
+<select id="embarked">
+<option value="S">Southampton</option>
+<option value="C">Cherburgo</option>
+<option value="Q">Queenstown</option>
+</select>
+<br>
+<button onclick="predecir()">Calcular supervivencia</button>
+<div id="prediccion"></div>
 </div>
 
 <div class="card">
-<h2>8. Conclusiones del análisis</h2>
+<h2>9. Conclusiones automáticas</h2>
 <div id="conclusiones">
-Las conclusiones se generarán después de estimar el modelo.
+Ejecute el modelo para generar las conclusiones.
 </div>
 </div>
 
 <div class="card">
-<h2>9. Descargar resultados</h2>
-<button onclick="descargar()">Descargar resultados CSV</button>
+<h2>10. Descargar resultados</h2>
+<button onclick="descargarCSV()">Descargar coeficientes CSV</button>
 <button onclick="window.print()">Imprimir informe</button>
 </div>
 
 </div>
 
 <script>
-let datos = [];
-let beta = null;
+let pyodide = null;
+let listo = false;
 let resultados = null;
 let chart = null;
 
-// Distribución normal estándar
-function phi(x) {
-    return Math.exp(-0.5*x*x)/Math.sqrt(2*Math.PI);
+async function iniciarPython() {
+  if(pyodide) return pyodide;
+
+  document.getElementById("estado").innerText =
+    "Inicializando motor estadístico Python...";
+
+  pyodide = await loadPyodide();
+
+  await pyodide.loadPackage(["numpy","pandas","scipy"]);
+
+  document.getElementById("estado").innerText =
+    "Instalando Statsmodels...";
+
+  await pyodide.runPythonAsync(`
+import micropip
+await micropip.install("statsmodels")
+`);
+
+  return pyodide;
 }
 
-// Aproximación de la CDF normal estándar
-function Phi(x) {
-    let a = Math.abs(x);
-    let t = 1/(1+0.2316419*a);
-    let d = 0.3989422804014327*Math.exp(-a*a/2);
-    let p = 1-d*t*(0.319381530+t*(-0.356563782+
-        t*(1.781477937+t*(-1.821255978+
-        t*1.330274429))));
-    return x >= 0 ? p : 1-p;
+async function cargarDatos() {
+  let btn=document.getElementById("cargar");
+  btn.disabled=true;
+
+  try {
+    let url =
+    "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/titanic.csv";
+
+    let response=await fetch(url);
+    if(!response.ok) throw new Error("Error descargando GitHub.");
+
+    let csv=await response.text();
+    await procesarDatos(csv);
+
+  } catch(e) {
+    document.getElementById("estado").innerText =
+      "Error: "+e.message;
+  } finally {
+    btn.disabled=false;
+  }
 }
 
-// Parser CSV con soporte para comillas
-function parseCSV(text) {
-    let rows = [];
-    let row = [];
-    let field = "";
-    let quoted = false;
+document.getElementById("archivo").addEventListener("change",
+async function(e) {
+  let file=e.target.files[0];
+  if(!file) return;
 
-    for(let i=0;i<text.length;i++) {
-        let c=text[i];
-
-        if(c === '"') {
-            if(quoted && text[i+1] === '"') {
-                field+='"';
-                i++;
-            } else quoted=!quoted;
-        } else if(c === ',' && !quoted) {
-            row.push(field);
-            field="";
-        } else if((c === '\n' || c === '\r') && !quoted) {
-            if(c === '\r' && text[i+1] === '\n') i++;
-            row.push(field);
-            if(row.some(v=>v.trim()!=="")) rows.push(row);
-            row=[];
-            field="";
-        } else field+=c;
-    }
-
-    if(field!=="" || row.length) {
-        row.push(field);
-        rows.push(row);
-    }
-
-    let headers=rows.shift().map(x=>x.trim().toLowerCase());
-
-    return rows.map(r=>{
-        let obj={};
-        headers.forEach((h,i)=>obj[h]=r[i]?.trim());
-        return obj;
-    });
-}
-
-// Normaliza las categorías
-function normalizar(v) {
-    return String(v).trim().toLowerCase();
-}
-
-function procesar(text) {
-    let filas=parseCSV(text);
-
-    let requeridas=["class","sex","survived","freq"];
-
-    let encabezados=Object.keys(filas[0] || {});
-
-    if(!requeridas.every(c=>encabezados.includes(c))) {
-        throw new Error("El CSV debe contener Class, Sex, Survived y Freq.");
-    }
-
-    datos=filas.filter(r=>
-        normalizar(r.class)==="crew" &&
-        ["male","female"].includes(normalizar(r.sex)) &&
-        ["yes","no"].includes(normalizar(r.survived)) &&
-        Number(r.freq)>0
-    ).map(r=>({
-        sexo:normalizar(r.sex),
-        y:normalizar(r.survived)==="yes"?1:0,
-        peso:Number(r.freq)
-    }));
-
-    if(datos.length===0) {
-        throw new Error("No se encontraron registros válidos de Crew.");
-    }
-
-    if(!datos.some(d=>d.y===1) ||
-       !datos.some(d=>d.y===0) ||
-       !datos.some(d=>d.sexo==="male") ||
-       !datos.some(d=>d.sexo==="female")) {
-        throw new Error("No hay variación suficiente para estimar el modelo.");
-    }
-
-    beta=null;
-    resultados=null;
-
-    mostrarDatos();
-    document.getElementById("estado").innerText=
-        "Datos de tripulación cargados correctamente.";
-    document.getElementById("estadoModelo").innerText=
-        "Datos listos. Ejecute la estimación.";
-}
-
-async function cargarGitHub() {
-    const url =
-    "https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/datasets/Titanic.csv";
-
-    document.getElementById("estado").innerText=
-        "Conectando con GitHub...";
-
-    try {
-        let response=await fetch(url);
-        if(!response.ok) throw new Error("No se pudo descargar el CSV.");
-        procesar(await response.text());
-    } catch(e) {
-        document.getElementById("estado").innerText=
-            "Error: "+e.message+
-            " Puede descargar el CSV desde GitHub y cargarlo manualmente.";
-    }
-}
-
-document.getElementById("archivo").addEventListener("change",async e=>{
-    try {
-        let file=e.target.files[0];
-        if(file) procesar(await file.text());
-    } catch(err) {
-        document.getElementById("estado").innerText=err.message;
-    }
+  try {
+    await procesarDatos(await file.text());
+  } catch(err) {
+    document.getElementById("estado").innerText=err.message;
+  }
 });
 
-function resumen() {
-    let r={
-        male:{yes:0,no:0},
-        female:{yes:0,no:0}
-    };
+async function procesarDatos(csv) {
+  document.getElementById("estado").innerText =
+    "Preparando datos y estadísticas...";
 
-    datos.forEach(d=>{
-        r[d.sexo][d.y===1?"yes":"no"]+=d.peso;
-    });
+  await iniciarPython();
 
-    return r;
+  pyodide.globals.set("csv_input",csv);
+
+  await pyodide.runPythonAsync(`
+import pandas as pd
+import numpy as np
+from io import StringIO
+
+df = pd.read_csv(StringIO(csv_input))
+
+required = [
+    "survived","sex","age","pclass",
+    "sibsp","parch","fare","embarked"
+]
+
+missing = [c for c in required if c not in df.columns]
+
+if missing:
+    raise ValueError("Faltan columnas: " + str(missing))
+
+df = df[required].copy()
+
+# Limpieza de datos
+df["age"] = df["age"].fillna(df["age"].median())
+df["fare"] = df["fare"].fillna(df["fare"].median())
+df["embarked"] = df["embarked"].fillna(
+    df["embarked"].mode()[0]
+)
+
+df = df.dropna(subset=["survived","sex","pclass"])
+
+# Variables explicativas
+df["female"] = (df["sex"].str.lower()=="female").astype(int)
+df["child"] = (df["age"]<16).astype(int)
+df["alone"] = (
+    (df["sibsp"]+df["parch"])==0
+).astype(int)
+
+df["log_fare"] = np.log1p(df["fare"])
+
+df["pclass"] = df["pclass"].astype(str)
+df["embarked"] = df["embarked"].astype(str)
+
+df = df.reset_index(drop=True)
+
+# División de entrenamiento y prueba
+np.random.seed(42)
+indices = np.random.permutation(len(df))
+corte = int(len(df)*0.80)
+
+train = df.iloc[indices[:corte]].copy()
+test = df.iloc[indices[corte:]].copy()
+
+if train["survived"].nunique()<2:
+    raise ValueError("No existe variación en supervivencia.")
+
+formula = (
+    "survived ~ female + age + child + "
+    "C(pclass, Treatment(reference='3')) + "
+    "sibsp + parch + alone + log_fare + "
+    "C(embarked, Treatment(reference='S'))"
+)
+
+import statsmodels.formula.api as smf
+
+modelo = smf.probit(formula, data=train).fit(
+    method="bfgs", maxiter=1000, disp=False,
+    cov_type="HC1"
+)
+
+pred = modelo.predict(test)
+clase_pred = (pred>=0.5).astype(int)
+real = test["survived"].astype(int)
+
+from sklearn.metrics import accuracy_score
+`);
+
+  // sklearn no está instalado en Pyodide:
+  await pyodide.runPythonAsync(`
+from scipy.stats import rankdata, norm
+
+y = test["survived"].to_numpy()
+pred_array = np.asarray(pred)
+
+tp = int(((y==1)&(pred_array>=0.5)).sum())
+tn = int(((y==0)&(pred_array<0.5)).sum())
+fp = int(((y==0)&(pred_array>=0.5)).sum())
+fn = int(((y==1)&(pred_array<0.5)).sum())
+
+accuracy = (tp+tn)/len(y)
+sensitivity = tp/(tp+fn) if tp+fn else 0
+specificity = tn/(tn+fp) if tn+fp else 0
+
+ranks = rankdata(pred_array)
+n1 = int((y==1).sum())
+n0 = int((y==0).sum())
+auc = (
+    (ranks[y==1].sum()-n1*(n1+1)/2)/(n1*n0)
+    if n1 and n0 else np.nan
+)
+
+coef = modelo.params
+se = modelo.bse
+z = modelo.tvalues
+pv = modelo.pvalues
+
+marg = modelo.get_margeff(at="overall")
+marg_table = marg.summary_frame()
+
+class_rates = (
+    df.groupby("pclass")["survived"].mean()*100
+)
+
+import json
+
+resultados_json = {
+    "n": int(len(df)),
+    "vivos": int(df.survived.sum()),
+    "muertos": int((df.survived==0).sum()),
+    "tasa": float(df.survived.mean()*100),
+    "coef": [
+        {
+            "name":str(k),
+            "value":float(coef[k]),
+            "se":float(se[k]),
+            "z":float(z[k]),
+            "p":float(pv[k])
+        } for k in coef.index
+    ],
+    "marg": [
+        {
+            "name":str(k),
+            "value":float(marg_table.loc[k,"dy/dx"]),
+            "p":float(marg_table.loc[k,"Pr(>|z|)"])
+        } for k in marg_table.index
+    ],
+    "accuracy":float(accuracy),
+    "sensitivity":float(sensitivity),
+    "specificity":float(specificity),
+    "auc":float(auc),
+    "tp":tp,"tn":tn,"fp":fp,"fn":fn,
+    "llf":float(modelo.llf),
+    "prsquared":float(modelo.prsquared),
+    "classes":{
+        str(k):float(v) for k,v in class_rates.items()
+    }
 }
 
-function mostrarDatos() {
-    let r=resumen();
-    let total=0, yes=0, no=0;
+resultado_texto = json.dumps(resultados_json)
+`);
 
-    let html="";
+  resultados=JSON.parse(pyodide.globals.get("resultado_texto"));
 
-    ["male","female"].forEach(s=>{
-        let y=r[s].yes, n=r[s].no, t=y+n;
-        total+=t;
-        yes+=y;
-        no+=n;
+  mostrarResultados();
 
-        html+=`<tr>
-        <td>${s==="male"?"Hombres":"Mujeres"}</td>
-        <td>${y}</td>
-        <td>${n}</td>
-        <td>${t}</td>
-        <td>${(100*y/t).toFixed(2)}%</td>
-        </tr>`;
-    });
-
-    document.getElementById("total").innerText=total;
-    document.getElementById("sobrevivientes").innerText=yes;
-    document.getElementById("fallecidos").innerText=no;
-    document.getElementById("tasa").innerText=
-        (100*yes/total).toFixed(2)+"%";
-    document.getElementById("tabla").innerHTML=html;
-
-    if(chart) chart.destroy();
-
-    chart=new Chart(document.getElementById("grafico"),{
-        type:"bar",
-        data:{
-            labels:["Hombres","Mujeres"],
-            datasets:[{
-                label:"Tasa de supervivencia (%)",
-                data:[
-                    100*r.male.yes/(r.male.yes+r.male.no),
-                    100*r.female.yes/(r.female.yes+r.female.no)
-                ]
-            }]
-        },
-        options:{
-            scales:{y:{beginAtZero:true,max:100}}
-        }
-    });
+  document.getElementById("estado").innerText =
+    "Base cargada: "+resultados.n+" pasajeros.";
+  document.getElementById("ejecutar").disabled=false;
 }
 
-// Log-verosimilitud ponderada
-function logLik(b) {
-    let ll=0;
-    for(let d of datos) {
-        let x=d.sexo==="female"?1:0;
-        let p=Phi(b[0]+b[1]*x);
-        p=Math.max(1e-12,Math.min(1-1e-12,p));
-        ll+=d.peso*(d.y*Math.log(p)+(1-d.y)*Math.log(1-p));
+function mostrarResultados() {
+  document.getElementById("total").innerText=resultados.n;
+  document.getElementById("vivos").innerText=resultados.vivos;
+  document.getElementById("muertos").innerText=resultados.muertos;
+  document.getElementById("tasa").innerText=
+    resultados.tasa.toFixed(2)+"%";
+
+  document.getElementById("descriptivos").innerHTML =
+    "<p>La base presenta "+resultados.vivos+
+    " sobrevivientes y "+resultados.muertos+
+    " fallecidos.</p>";
+
+  if(chart) chart.destroy();
+
+  chart=new Chart(document.getElementById("graficoClase"),{
+    type:"bar",
+    data:{
+      labels:["Primera clase","Segunda clase","Tercera clase"],
+      datasets:[{
+        label:"Supervivencia (%)",
+        data:[
+          resultados.classes["1"]||0,
+          resultados.classes["2"]||0,
+          resultados.classes["3"]||0
+        ].map(x=>x*1)
+      }]
+    },
+    options:{
+      scales:{y:{beginAtZero:true,max:100}},
+      plugins:{legend:{display:true}}
     }
-    return ll;
+  });
 }
 
-// Derivadas numéricas de la log-verosimilitud
-function derivadas(b) {
-    let h=0.0001;
-    let f=logLik(b);
-    let g=[];
-    let H=[[0,0],[0,0]];
+async function ejecutarModelo() {
+  if(!resultados) return;
 
-    for(let i=0;i<2;i++) {
-        let plus=b.slice(), minus=b.slice();
-        plus[i]+=h;
-        minus[i]-=h;
-        g[i]=(logLik(plus)-logLik(minus))/(2*h);
-        H[i][i]=(logLik(plus)-2*f+logLik(minus))/(h*h);
-    }
+  document.getElementById("estadoModelo").innerText =
+    "Modelo estimado con Statsmodels.";
 
-    let pp=b.slice(), pm=b.slice(), mp=b.slice(), mm=b.slice();
-    pp[0]+=h;pp[1]+=h;
-    pm[0]+=h;pm[1]-=h;
-    mp[0]-=h;mp[1]+=h;
-    mm[0]-=h;mm[1]-=h;
+  document.getElementById("coeficientes").innerHTML =
+    resultados.coef.map(c=>`
+      <tr>
+      <td>${c.name}</td>
+      <td>${c.value.toFixed(5)}</td>
+      <td>${c.se.toFixed(5)}</td>
+      <td>${c.z.toFixed(4)}</td>
+      <td>${c.p.toFixed(5)}</td>
+      </tr>
+    `).join("");
 
-    H[0][1]=H[1][0]=
-    (logLik(pp)-logLik(pm)-logLik(mp)+logLik(mm))/(4*h*h);
+  document.getElementById("marginales").innerHTML =
+    resultados.marg.map(c=>`
+      <tr>
+      <td>${c.name}</td>
+      <td>${(c.value*100).toFixed(4)} puntos porcentuales</td>
+      <td>${c.p.toFixed(5)}</td>
+      </tr>
+    `).join("");
 
-    return {g,H};
+  document.getElementById("accuracy").innerText=
+    (resultados.accuracy*100).toFixed(2)+"%";
+
+  document.getElementById("auc").innerText=
+    resultados.auc.toFixed(3);
+
+  document.getElementById("sensibilidad").innerText=
+    (resultados.sensitivity*100).toFixed(2)+"%";
+
+  document.getElementById("especificidad").innerText=
+    (resultados.specificity*100).toFixed(2)+"%";
+
+  document.getElementById("matriz").innerHTML=`
+    <tr><th>Real: fallecido</th><td>${resultados.tn}</td>
+    <td>${resultados.fp}</td></tr>
+    <tr><th>Real: sobreviviente</th><td>${resultados.fn}</td>
+    <td>${resultados.tp}</td></tr>`;
+
+  document.getElementById("ajuste").innerHTML=
+    "<b>Log-Likelihood:</b> "+resultados.llf.toFixed(3)+
+    " | <b>Pseudo R²:</b> "+resultados.prsquared.toFixed(4);
+
+  let female=resultados.coef.find(c=>c.name==="female");
+
+  document.getElementById("conclusiones").innerHTML=`
+    <p>El modelo analiza ${resultados.n} pasajeros.</p>
+    <p>La tasa histórica de supervivencia es
+    ${resultados.tasa.toFixed(2)}%.</p>
+    <p>El coeficiente de sexo femenino es
+    ${female.value.toFixed(4)} y su valor p es
+    ${female.p.toFixed(5)}.</p>
+    <p>La exactitud predictiva es
+    ${(resultados.accuracy*100).toFixed(2)}%.</p>
+    <p>El AUC es ${resultados.auc.toFixed(3)}.</p>
+    <p>Estos resultados describen asociaciones estadísticas,
+    no necesariamente relaciones causales.</p>`;
 }
 
-function estimar() {
-    if(datos.length===0) {
-        alert("Primero cargue los datos.");
-        return;
-    }
+async function predecir() {
+  if(!resultados) {
+    alert("Primero cargue y estime el modelo.");
+    return;
+  }
 
-    let b=[-0.5,0.5];
-    let convergio=false;
+  let edad=Number(document.getElementById("edad").value);
+  let sibsp=Number(document.getElementById("sibsp").value);
+  let parch=Number(document.getElementById("parch").value);
+  let fare=Number(document.getElementById("fare").value);
 
-    for(let iter=0;iter<100;iter++) {
-        let {g,H}=derivadas(b);
-        let det=H[0][0]*H[1][1]-H[0][1]*H[1][0];
+  if(edad<0 || edad>100 || sibsp<0 || parch<0 || fare<0) {
+    alert("Ingrese valores válidos.");
+    return;
+  }
 
-        if(!isFinite(det) || Math.abs(det)<1e-12) break;
+  let nuevo={
+    sex:document.getElementById("sexo").value,
+    age:edad,
+    pclass:document.getElementById("clase").value,
+    sibsp:sibsp,
+    parch:parch,
+    alone:(sibsp+parch===0)?1:0,
+    log_fare:Math.log1p(fare),
+    embarked:document.getElementById("embarked").value
+  };
 
-        // Newton-Raphson para maximizar
-        let delta=[
-            (H[1][1]*g[0]-H[0][1]*g[1])/det,
-            (-H[1][0]*g[0]+H[0][0]*g[1])/det
-        ];
+  pyodide.globals.set("nuevo_json",JSON.stringify(nuevo));
 
-        let step=1;
-        let old=logLik(b);
-        let nuevo;
+  await pyodide.runPythonAsync(`
+nuevo_data = pd.DataFrame([json.loads(nuevo_json)])
+nuevo_data["female"] = (nuevo_data["sex"]=="female").astype(int)
+nuevo_data["child"] = (nuevo_data["age"]<16).astype(int)
+nuevo_data["pclass"] = nuevo_data["pclass"].astype(str)
+nuevo_data["embarked"] = nuevo_data["embarked"].astype(str)
 
-        while(step>1e-8) {
-            nuevo=[
-                b[0]-step*delta[0],
-                b[1]-step*delta[1]
-            ];
-            if(logLik(nuevo)>=old) break;
-            step/=2;
-        }
+probabilidad = float(modelo.predict(nuevo_data).iloc[0])
+`);
 
-        if(step<=1e-8) {
-            if(Math.max(Math.abs(delta[0]),Math.abs(delta[1]))<1e-5)
-                convergio=true;
-            break;
-        }
+  let p=pyodide.globals.get("probabilidad").toJs();
 
-        let cambio=Math.max(
-            Math.abs(nuevo[0]-b[0]),
-            Math.abs(nuevo[1]-b[1])
-        );
-
-        b=nuevo;
-
-        if(cambio<1e-7) {
-            convergio=true;
-            break;
-        }
-    }
-
-    if(!convergio) {
-        document.getElementById("estadoModelo").innerText=
-            "No se alcanzó convergencia. Revise los datos.";
-        return;
-    }
-
-    beta=b;
-
-    let {H}=derivadas(beta);
-    let det=H[0][0]*H[1][1]-H[0][1]*H[1][0];
-
-    let cov=[
-        [-H[1][1]/det,H[0][1]/det],
-        [H[1][0]/det,-H[0][0]/det]
-    ];
-
-    let se=[
-        Math.sqrt(Math.max(0,cov[0][0])),
-        Math.sqrt(Math.max(0,cov[1][1]))
-    ];
-
-    let z=[beta[0]/se[0],beta[1]/se[1]];
-
-    // Aproximación bilateral del valor p
-    let pvalor=z.map(v=>{
-        let t=1/(1+0.2316419*Math.abs(v));
-        let d=0.3989422804014327*Math.exp(-v*v/2);
-        let tail=d*t*(0.319381530+t*(-0.356563782+
-            t*(1.781477937+t*(-1.821255978+
-            t*1.330274429))));
-        return 2*tail;
-    });
-
-    resultados={se,z,pvalor,cov};
-
-    let nombres=["Constante","Mujer (Female)"];
-
-    document.getElementById("coeficientes").innerHTML=
-        nombres.map((n,i)=>`<tr>
-        <td>${n}</td>
-        <td>${beta[i].toFixed(5)}</td>
-        <td>${se[i].toFixed(5)}</td>
-        <td>${z[i].toFixed(4)}</td>
-        <td>${pvalor[i].toFixed(5)}</td>
-        </tr>`).join("");
-
-    let marg=beta[1]*(phi(beta[0])+phi(beta[0]+beta[1]))/2;
-
-    document.getElementById("marginal").innerHTML=
-        "Efecto marginal promedio de ser mujer: <b>"+
-        (100*marg).toFixed(3)+" puntos porcentuales</b>."+
-        "<br>Es una aproximación del cambio promedio en la probabilidad.";
-
-    document.getElementById("estadoModelo").innerText=
-        "Modelo Probit estimado correctamente. Log-verosimilitud: "+
-        logLik(beta).toFixed(4);
-
-    let dif=pvalor[1]<0.05?
-        "El coeficiente del sexo femenino es estadísticamente significativo al 5%.":
-        "El coeficiente del sexo femenino no es estadísticamente significativo al 5%.";
-
-    document.getElementById("conclusiones").innerHTML=
-        "<p>"+dif+"</p>"+
-        "<p>El coeficiente estimado para Female es "+
-        beta[1].toFixed(4)+".</p>"+
-        "<p>La probabilidad estimada para hombres es "+
-        (100*Phi(beta[0])).toFixed(2)+"%.</p>"+
-        "<p>La probabilidad estimada para mujeres es "+
-        (100*Phi(beta[0]+beta[1])).toFixed(2)+"%.</p>";
+  document.getElementById("prediccion").innerHTML=`
+    <div class="resultado">
+    Probabilidad estimada de sobrevivir: ${(p*100).toFixed(2)}%
+    <br>
+    Probabilidad estimada de fallecer: ${((1-p)*100).toFixed(2)}%
+    </div>`;
 }
 
-function predecir() {
-    if(!beta) {
-        alert("Primero ejecute el modelo Probit.");
-        return;
-    }
+function descargarCSV() {
+  if(!resultados) return;
 
-    let sexo=Number(document.getElementById("sexo").value);
-    let p=Phi(beta[0]+beta[1]*sexo);
+  let filas=[
+    ["Variable","Coeficiente","Error estandar","Z","Valor p"]
+  ];
 
-    document.getElementById("prediccion").innerText=
-        "Probabilidad estimada de supervivencia: "+
-        (100*p).toFixed(2)+"%";
-}
+  resultados.coef.forEach(c=>{
+    filas.push([c.name,c.value,c.se,c.z,c.p]);
+  });
 
-function descargar() {
-    if(!beta) {
-        alert("Primero ejecute el modelo.");
-        return;
-    }
-
-    let contenido="Variable,Coeficiente,Error_Estandar,Z,Valor_p\n";
-    ["Constante","Female"].forEach((n,i)=>{
-        contenido+=`${n},${beta[i]},${resultados.se[i]},${resultados.z[i]},${resultados.pvalor[i]}\n`;
-    });
-
-    let blob=new Blob([contenido],{type:"text/csv"});
-    let a=document.createElement("a");
-    a.href=URL.createObjectURL(blob);
-    a.download="resultados_probit_titanic_crew.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
+  let csv=filas.map(r=>r.join(",")).join("\n");
+  let blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  let a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="modelo_probit_titanic.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 </script>
 
