@@ -1,0 +1,634 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modelo Probit - Titanic</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    margin: 0;
+    color: #1e293b;
+}
+header {
+    background: #102a43;
+    color: white;
+    padding: 30px;
+    text-align: center;
+}
+.container {
+    max-width: 1100px;
+    margin: 25px auto;
+    padding: 15px;
+}
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px #00000012;
+}
+h2 { color: #164e63; }
+button {
+    background: #087e8b;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+}
+button:hover { background: #075b66; }
+input {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    max-width: 100%;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+th, td {
+    padding: 11px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+th {
+    background: #164e63;
+    color: white;
+}
+.metricas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+    gap: 15px;
+}
+.metric {
+    background: #e0f2fe;
+    padding: 18px;
+    border-radius: 9px;
+    text-align: center;
+}
+.metric strong {
+    display: block;
+    font-size: 25px;
+    color: #075985;
+    margin-top: 8px;
+}
+.resultado {
+    font-size: 20px;
+    font-weight: bold;
+}
+small { color: #64748b; }
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>MODELO ECONOMÉTRICO PROBIT</h1>
+<h2 style="color:white">Supervivencia de los tripulantes del Titanic</h2>
+<p>Análisis econométrico y estimación de probabilidades</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h2>1. Fuente de información</h2>
+<p>
+Base histórica Titanic del repositorio público
+Rdatasets de GitHub.
+</p>
+<p>
+<a href="https://github.com/vincentarelbundock/Rdatasets"
+target="_blank">Consultar repositorio GitHub</a>
+</p>
+<p>
+Archivo CSV:
+<code>Titanic.csv</code>
+</p>
+<button onclick="cargarGitHub()">Cargar datos desde GitHub</button>
+<br><br>
+<label>O cargar archivo CSV manualmente:</label>
+<input type="file" id="archivo" accept=".csv">
+<p id="estado">Esperando carga de datos...</p>
+</div>
+
+<div class="card">
+<h2>2. Especificación econométrica</h2>
+<p>Variable dependiente:</p>
+<ul>
+<li><b>Survived = 1:</b> sobrevivió.</li>
+<li><b>Survived = 0:</b> falleció.</li>
+</ul>
+
+<p>Variable explicativa:</p>
+<ul>
+<li><b>Female = 1:</b> mujer.</li>
+<li><b>Female = 0:</b> hombre.</li>
+</ul>
+
+<p>Modelo matemático:</p>
+<p>
+<b>P(Y=1|X) = Φ(β₀ + β₁ Female)</b>
+</p>
+<p>
+La estimación se realiza mediante máxima verosimilitud
+ponderada por las frecuencias históricas.
+</p>
+</div>
+
+<div class="card">
+<h2>3. Resultados descriptivos de la tripulación</h2>
+<div class="metricas">
+<div class="metric">
+Tripulantes registrados
+<strong id="total">--</strong>
+</div>
+<div class="metric">
+Sobrevivientes
+<strong id="sobrevivientes">--</strong>
+</div>
+<div class="metric">
+Fallecidos
+<strong id="fallecidos">--</strong>
+</div>
+<div class="metric">
+Tasa de supervivencia
+<strong id="tasa">--</strong>
+</div>
+</div>
+<br>
+<table>
+<thead>
+<tr>
+<th>Sexo</th>
+<th>Sobrevivientes</th>
+<th>Fallecidos</th>
+<th>Total</th>
+<th>Supervivencia</th>
+</tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h2>4. Estimación del modelo Probit</h2>
+<button onclick="estimar()">Ejecutar modelo Probit</button>
+<p id="estadoModelo">Modelo pendiente de estimación.</p>
+
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Coeficiente</th>
+<th>Error estándar</th>
+<th>Estadístico Z</th>
+<th>Valor p</th>
+</tr>
+</thead>
+<tbody id="coeficientes"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h2>5. Efectos marginales</h2>
+<p id="marginal">Ejecute el modelo para obtener los efectos marginales.</p>
+</div>
+
+<div class="card">
+<h2>6. Comparación de supervivencia por sexo</h2>
+<canvas id="grafico"></canvas>
+</div>
+
+<div class="card">
+<h2>7. Simulador de probabilidad</h2>
+<label>Sexo del tripulante:</label>
+<select id="sexo">
+<option value="0">Hombre</option>
+<option value="1">Mujer</option>
+</select>
+<br><br>
+<button onclick="predecir()">Calcular probabilidad</button>
+<p id="prediccion" class="resultado"></p>
+</div>
+
+<div class="card">
+<h2>8. Conclusiones del análisis</h2>
+<div id="conclusiones">
+Las conclusiones se generarán después de estimar el modelo.
+</div>
+</div>
+
+<div class="card">
+<h2>9. Descargar resultados</h2>
+<button onclick="descargar()">Descargar resultados CSV</button>
+<button onclick="window.print()">Imprimir informe</button>
+</div>
+
+</div>
+
+<script>
+let datos = [];
+let beta = null;
+let resultados = null;
+let chart = null;
+
+// Distribución normal estándar
+function phi(x) {
+    return Math.exp(-0.5*x*x)/Math.sqrt(2*Math.PI);
+}
+
+// Aproximación de la CDF normal estándar
+function Phi(x) {
+    let a = Math.abs(x);
+    let t = 1/(1+0.2316419*a);
+    let d = 0.3989422804014327*Math.exp(-a*a/2);
+    let p = 1-d*t*(0.319381530+t*(-0.356563782+
+        t*(1.781477937+t*(-1.821255978+
+        t*1.330274429))));
+    return x >= 0 ? p : 1-p;
+}
+
+// Parser CSV con soporte para comillas
+function parseCSV(text) {
+    let rows = [];
+    let row = [];
+    let field = "";
+    let quoted = false;
+
+    for(let i=0;i<text.length;i++) {
+        let c=text[i];
+
+        if(c === '"') {
+            if(quoted && text[i+1] === '"') {
+                field+='"';
+                i++;
+            } else quoted=!quoted;
+        } else if(c === ',' && !quoted) {
+            row.push(field);
+            field="";
+        } else if((c === '\n' || c === '\r') && !quoted) {
+            if(c === '\r' && text[i+1] === '\n') i++;
+            row.push(field);
+            if(row.some(v=>v.trim()!=="")) rows.push(row);
+            row=[];
+            field="";
+        } else field+=c;
+    }
+
+    if(field!=="" || row.length) {
+        row.push(field);
+        rows.push(row);
+    }
+
+    let headers=rows.shift().map(x=>x.trim().toLowerCase());
+
+    return rows.map(r=>{
+        let obj={};
+        headers.forEach((h,i)=>obj[h]=r[i]?.trim());
+        return obj;
+    });
+}
+
+// Normaliza las categorías
+function normalizar(v) {
+    return String(v).trim().toLowerCase();
+}
+
+function procesar(text) {
+    let filas=parseCSV(text);
+
+    let requeridas=["class","sex","survived","freq"];
+
+    let encabezados=Object.keys(filas[0] || {});
+
+    if(!requeridas.every(c=>encabezados.includes(c))) {
+        throw new Error("El CSV debe contener Class, Sex, Survived y Freq.");
+    }
+
+    datos=filas.filter(r=>
+        normalizar(r.class)==="crew" &&
+        ["male","female"].includes(normalizar(r.sex)) &&
+        ["yes","no"].includes(normalizar(r.survived)) &&
+        Number(r.freq)>0
+    ).map(r=>({
+        sexo:normalizar(r.sex),
+        y:normalizar(r.survived)==="yes"?1:0,
+        peso:Number(r.freq)
+    }));
+
+    if(datos.length===0) {
+        throw new Error("No se encontraron registros válidos de Crew.");
+    }
+
+    if(!datos.some(d=>d.y===1) ||
+       !datos.some(d=>d.y===0) ||
+       !datos.some(d=>d.sexo==="male") ||
+       !datos.some(d=>d.sexo==="female")) {
+        throw new Error("No hay variación suficiente para estimar el modelo.");
+    }
+
+    beta=null;
+    resultados=null;
+
+    mostrarDatos();
+    document.getElementById("estado").innerText=
+        "Datos de tripulación cargados correctamente.";
+    document.getElementById("estadoModelo").innerText=
+        "Datos listos. Ejecute la estimación.";
+}
+
+async function cargarGitHub() {
+    const url =
+    "https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/datasets/Titanic.csv";
+
+    document.getElementById("estado").innerText=
+        "Conectando con GitHub...";
+
+    try {
+        let response=await fetch(url);
+        if(!response.ok) throw new Error("No se pudo descargar el CSV.");
+        procesar(await response.text());
+    } catch(e) {
+        document.getElementById("estado").innerText=
+            "Error: "+e.message+
+            " Puede descargar el CSV desde GitHub y cargarlo manualmente.";
+    }
+}
+
+document.getElementById("archivo").addEventListener("change",async e=>{
+    try {
+        let file=e.target.files[0];
+        if(file) procesar(await file.text());
+    } catch(err) {
+        document.getElementById("estado").innerText=err.message;
+    }
+});
+
+function resumen() {
+    let r={
+        male:{yes:0,no:0},
+        female:{yes:0,no:0}
+    };
+
+    datos.forEach(d=>{
+        r[d.sexo][d.y===1?"yes":"no"]+=d.peso;
+    });
+
+    return r;
+}
+
+function mostrarDatos() {
+    let r=resumen();
+    let total=0, yes=0, no=0;
+
+    let html="";
+
+    ["male","female"].forEach(s=>{
+        let y=r[s].yes, n=r[s].no, t=y+n;
+        total+=t;
+        yes+=y;
+        no+=n;
+
+        html+=`<tr>
+        <td>${s==="male"?"Hombres":"Mujeres"}</td>
+        <td>${y}</td>
+        <td>${n}</td>
+        <td>${t}</td>
+        <td>${(100*y/t).toFixed(2)}%</td>
+        </tr>`;
+    });
+
+    document.getElementById("total").innerText=total;
+    document.getElementById("sobrevivientes").innerText=yes;
+    document.getElementById("fallecidos").innerText=no;
+    document.getElementById("tasa").innerText=
+        (100*yes/total).toFixed(2)+"%";
+    document.getElementById("tabla").innerHTML=html;
+
+    if(chart) chart.destroy();
+
+    chart=new Chart(document.getElementById("grafico"),{
+        type:"bar",
+        data:{
+            labels:["Hombres","Mujeres"],
+            datasets:[{
+                label:"Tasa de supervivencia (%)",
+                data:[
+                    100*r.male.yes/(r.male.yes+r.male.no),
+                    100*r.female.yes/(r.female.yes+r.female.no)
+                ]
+            }]
+        },
+        options:{
+            scales:{y:{beginAtZero:true,max:100}}
+        }
+    });
+}
+
+// Log-verosimilitud ponderada
+function logLik(b) {
+    let ll=0;
+    for(let d of datos) {
+        let x=d.sexo==="female"?1:0;
+        let p=Phi(b[0]+b[1]*x);
+        p=Math.max(1e-12,Math.min(1-1e-12,p));
+        ll+=d.peso*(d.y*Math.log(p)+(1-d.y)*Math.log(1-p));
+    }
+    return ll;
+}
+
+// Derivadas numéricas de la log-verosimilitud
+function derivadas(b) {
+    let h=0.0001;
+    let f=logLik(b);
+    let g=[];
+    let H=[[0,0],[0,0]];
+
+    for(let i=0;i<2;i++) {
+        let plus=b.slice(), minus=b.slice();
+        plus[i]+=h;
+        minus[i]-=h;
+        g[i]=(logLik(plus)-logLik(minus))/(2*h);
+        H[i][i]=(logLik(plus)-2*f+logLik(minus))/(h*h);
+    }
+
+    let pp=b.slice(), pm=b.slice(), mp=b.slice(), mm=b.slice();
+    pp[0]+=h;pp[1]+=h;
+    pm[0]+=h;pm[1]-=h;
+    mp[0]-=h;mp[1]+=h;
+    mm[0]-=h;mm[1]-=h;
+
+    H[0][1]=H[1][0]=
+    (logLik(pp)-logLik(pm)-logLik(mp)+logLik(mm))/(4*h*h);
+
+    return {g,H};
+}
+
+function estimar() {
+    if(datos.length===0) {
+        alert("Primero cargue los datos.");
+        return;
+    }
+
+    let b=[-0.5,0.5];
+    let convergio=false;
+
+    for(let iter=0;iter<100;iter++) {
+        let {g,H}=derivadas(b);
+        let det=H[0][0]*H[1][1]-H[0][1]*H[1][0];
+
+        if(!isFinite(det) || Math.abs(det)<1e-12) break;
+
+        // Newton-Raphson para maximizar
+        let delta=[
+            (H[1][1]*g[0]-H[0][1]*g[1])/det,
+            (-H[1][0]*g[0]+H[0][0]*g[1])/det
+        ];
+
+        let step=1;
+        let old=logLik(b);
+        let nuevo;
+
+        while(step>1e-8) {
+            nuevo=[
+                b[0]-step*delta[0],
+                b[1]-step*delta[1]
+            ];
+            if(logLik(nuevo)>=old) break;
+            step/=2;
+        }
+
+        if(step<=1e-8) {
+            if(Math.max(Math.abs(delta[0]),Math.abs(delta[1]))<1e-5)
+                convergio=true;
+            break;
+        }
+
+        let cambio=Math.max(
+            Math.abs(nuevo[0]-b[0]),
+            Math.abs(nuevo[1]-b[1])
+        );
+
+        b=nuevo;
+
+        if(cambio<1e-7) {
+            convergio=true;
+            break;
+        }
+    }
+
+    if(!convergio) {
+        document.getElementById("estadoModelo").innerText=
+            "No se alcanzó convergencia. Revise los datos.";
+        return;
+    }
+
+    beta=b;
+
+    let {H}=derivadas(beta);
+    let det=H[0][0]*H[1][1]-H[0][1]*H[1][0];
+
+    let cov=[
+        [-H[1][1]/det,H[0][1]/det],
+        [H[1][0]/det,-H[0][0]/det]
+    ];
+
+    let se=[
+        Math.sqrt(Math.max(0,cov[0][0])),
+        Math.sqrt(Math.max(0,cov[1][1]))
+    ];
+
+    let z=[beta[0]/se[0],beta[1]/se[1]];
+
+    // Aproximación bilateral del valor p
+    let pvalor=z.map(v=>{
+        let t=1/(1+0.2316419*Math.abs(v));
+        let d=0.3989422804014327*Math.exp(-v*v/2);
+        let tail=d*t*(0.319381530+t*(-0.356563782+
+            t*(1.781477937+t*(-1.821255978+
+            t*1.330274429))));
+        return 2*tail;
+    });
+
+    resultados={se,z,pvalor,cov};
+
+    let nombres=["Constante","Mujer (Female)"];
+
+    document.getElementById("coeficientes").innerHTML=
+        nombres.map((n,i)=>`<tr>
+        <td>${n}</td>
+        <td>${beta[i].toFixed(5)}</td>
+        <td>${se[i].toFixed(5)}</td>
+        <td>${z[i].toFixed(4)}</td>
+        <td>${pvalor[i].toFixed(5)}</td>
+        </tr>`).join("");
+
+    let marg=beta[1]*(phi(beta[0])+phi(beta[0]+beta[1]))/2;
+
+    document.getElementById("marginal").innerHTML=
+        "Efecto marginal promedio de ser mujer: <b>"+
+        (100*marg).toFixed(3)+" puntos porcentuales</b>."+
+        "<br>Es una aproximación del cambio promedio en la probabilidad.";
+
+    document.getElementById("estadoModelo").innerText=
+        "Modelo Probit estimado correctamente. Log-verosimilitud: "+
+        logLik(beta).toFixed(4);
+
+    let dif=pvalor[1]<0.05?
+        "El coeficiente del sexo femenino es estadísticamente significativo al 5%.":
+        "El coeficiente del sexo femenino no es estadísticamente significativo al 5%.";
+
+    document.getElementById("conclusiones").innerHTML=
+        "<p>"+dif+"</p>"+
+        "<p>El coeficiente estimado para Female es "+
+        beta[1].toFixed(4)+".</p>"+
+        "<p>La probabilidad estimada para hombres es "+
+        (100*Phi(beta[0])).toFixed(2)+"%.</p>"+
+        "<p>La probabilidad estimada para mujeres es "+
+        (100*Phi(beta[0]+beta[1])).toFixed(2)+"%.</p>";
+}
+
+function predecir() {
+    if(!beta) {
+        alert("Primero ejecute el modelo Probit.");
+        return;
+    }
+
+    let sexo=Number(document.getElementById("sexo").value);
+    let p=Phi(beta[0]+beta[1]*sexo);
+
+    document.getElementById("prediccion").innerText=
+        "Probabilidad estimada de supervivencia: "+
+        (100*p).toFixed(2)+"%";
+}
+
+function descargar() {
+    if(!beta) {
+        alert("Primero ejecute el modelo.");
+        return;
+    }
+
+    let contenido="Variable,Coeficiente,Error_Estandar,Z,Valor_p\n";
+    ["Constante","Female"].forEach((n,i)=>{
+        contenido+=`${n},${beta[i]},${resultados.se[i]},${resultados.z[i]},${resultados.pvalor[i]}\n`;
+    });
+
+    let blob=new Blob([contenido],{type:"text/csv"});
+    let a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="resultados_probit_titanic_crew.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+</script>
+
+</body>
+</html>
